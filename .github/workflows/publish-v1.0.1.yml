@@ -1,0 +1,26 @@
+name: Publish Saved Tab Groups 1.0.1
+on:
+  push:
+    branches: [release/publish-v1.0.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test, package, and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: c851aff757b3c1f386641995f19eaed0274933ae
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/tarball/$RELEASE_COMMIT" > source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz -C source --strip-components=1
+          cd source
+          test "$(node -p "require('./manifest.json').version")" = 1.0.1
+          npm test
+          zip -qr saved-tab-groups-1.0.1.zip manifest.json popup sidebar shared icons LICENSE
+          unzip -tq saved-tab-groups-1.0.1.zip
+          gh release create v1.0.1 saved-tab-groups-1.0.1.zip --target "$RELEASE_COMMIT" --title "Saved Tab Groups 1.0.1" --notes "Fixes an issue where overlapping Save & Hide actions could lose a saved group. Existing saved groups and the Firefox extension ID are unchanged. The attached ZIP is unsigned."
