@@ -7,7 +7,6 @@ test('does not ship the removed native-bookmark experiment', async () => {
 
   assert.equal(manifest.permissions.includes('bookmarks'), false);
   assert.equal(manifest.permissions.includes('menus'), false);
-  assert.equal('background' in manifest, false);
 });
 
 test('uses the Saved Groups icon for both Firefox entry points', async () => {

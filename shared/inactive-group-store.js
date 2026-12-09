@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'inactiveGroups';
+export const SNAPSHOT_WRITE = 'inactive-group-write';
 const COLORS = new Set(['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange']);
 
 const clone = (value) => structuredClone(value);
@@ -50,5 +51,18 @@ export function createInactiveGroupStore({ storage, makeId = () => crypto.random
 }
 
 export function extensionInactiveGroupStore() {
-  return createInactiveGroupStore({ storage: browser.storage.local });
+  const { listInactiveGroups } = createInactiveGroupStore({ storage: browser.storage.local });
+  const write = async (operation, value) => {
+    const response = await browser.runtime.sendMessage({ type: SNAPSHOT_WRITE, operation, value });
+    if (!response || !Object.hasOwn(response, 'result')) {
+      throw new Error('The saved group update was not confirmed.');
+    }
+    return response.result;
+  };
+
+  return {
+    listInactiveGroups,
+    saveInactiveGroup: (group) => write('save', group),
+    removeInactiveGroup: (id) => write('remove', id),
+  };
 }
