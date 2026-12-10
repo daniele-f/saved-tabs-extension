@@ -14,18 +14,25 @@ export async function closeLiveGroup({ browserApi, inactiveStore, group }) {
 }
 
 export async function restoreInactiveGroup({ browserApi, inactiveStore, snapshot, windowId }) {
-  const tabs = [];
-  for (const tab of snapshot.tabs) {
-    tabs.push(await browserApi.tabs.create({ url: tab.url, windowId, active: false }));
+  const tabIds = [];
+  try {
+    for (const { url } of snapshot.tabs) {
+      const tab = await browserApi.tabs.create({ url, windowId, active: false });
+      tabIds.push(tab.id);
+    }
+    const nativeGroupId = await browserApi.tabs.group({
+      tabIds,
+      createProperties: { windowId },
+    });
+    await browserApi.tabGroups.update(nativeGroupId, {
+      title: snapshot.title,
+      color: snapshot.color,
+      collapsed: snapshot.collapsed,
+    });
+  } catch (error) {
+    // A missing or unclosable tab must not prevent cleanup of the others.
+    await Promise.allSettled(tabIds.map(async (id) => browserApi.tabs.remove([id])));
+    throw error;
   }
-  const nativeGroupId = await browserApi.tabs.group({
-    tabIds: tabs.map((tab) => tab.id),
-    createProperties: { windowId },
-  });
-  await browserApi.tabGroups.update(nativeGroupId, {
-    title: snapshot.title,
-    color: snapshot.color,
-    collapsed: snapshot.collapsed,
-  });
   await inactiveStore.removeInactiveGroup(snapshot.id);
 }
