@@ -1,0 +1,54 @@
+name: Publish Firefox extension
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - manifest.json
+      - .github/workflows/publish-firefox.yml
+      - scripts/release-check.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firefox-listed
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'daniele-f/saved-tabs-extension'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check for a version increase
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git show "$BEFORE:manifest.json" > "$RUNNER_TEMP/previous.json"
+          node scripts/release-check.mjs "$RUNNER_TEMP/previous.json" >> "$GITHUB_OUTPUT"
+      - run: npm test
+      - name: Stage and validate runtime files
+        run: |
+          mkdir "$RUNNER_TEMP/extension"
+          git archive HEAD manifest.json popup sidebar shared icons LICENSE | tar -x -C "$RUNNER_TEMP/extension"
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund web-ext@10.8.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" lint --source-dir "$RUNNER_TEMP/extension" --warnings-as-errors
+      - name: Submit the new version to Mozilla for public listing
+        if: steps.version.outputs.publish == 'true'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+        run: |
+          : "${WEB_EXT_API_KEY:?Missing Mozilla JWT issuer in Actions secrets}"
+          : "${WEB_EXT_API_SECRET:?Missing Mozilla JWT secret in Actions secrets}"
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" sign --source-dir "$RUNNER_TEMP/extension" --channel listed --approval-timeout 0
+          echo 'Submitted to Mozilla. [Check review status](https://addons.mozilla.org/en-US/developers/addon/saved-tab-groups/versions).' >> "$GITHUB_STEP_SUMMARY"

@@ -44,6 +44,10 @@ rg -n "browser\.(tabs|tabGroups|sessions)|chrome\.(tabs|tabGroups|sessions)" .
 
 ## Release
 
-Run `npm test`, `npx --yes web-ext lint`, then `npm run package` on Windows. Upload `dist/saved-tab-groups-1.0.2.zip` to Mozilla Add-ons. The package contains runtime sources and the MIT license, without tests or development documents. No compilation is required.
+To publish a Firefox update, increase the major.minor.patch version in both `manifest.json` and `package.json` in the same push to `main`. GitHub Actions compares the manifest against the previous tip, runs the tests, and validates the runtime files. Only an increase submits a listed version to Mozilla. Mozilla handles review and publication separately.
+
+Configure the Mozilla JWT issuer as `WEB_EXT_API_KEY` and JWT secret as `WEB_EXT_API_SECRET` under repository Settings > Secrets and variables > Actions. Never commit credentials. Check [Mozilla's versions page](https://addons.mozilla.org/en-US/developers/addon/saved-tab-groups/versions) before retrying a failed run to avoid duplicating a submission.
+
+For manual packaging, run `npm test` and `npm run package` on Windows. The ZIP in `dist` contains runtime sources and the MIT license. No compilation is required.
 
 See [submission copy and reviewer instructions](docs/amo-listing.md), [privacy policy](PRIVACY.md), and [MIT license](LICENSE). Saved groups contain URLs rather than complete page sessions. Uninstalling the extension removes saved snapshots.
